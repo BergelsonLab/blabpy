@@ -61,6 +61,11 @@ def create_merged(file_new, file_old, file_merged, mode):
     basic_level_col = 'basic_level'
     old_df.rename(columns={old_basic_level_col: basic_level_col}, inplace=True)
 
+    # keep_default_na=False preserves missing IDs as strings. They cannot
+    # identify a previous annotation, even when the words happen to match.
+    old_ids = old_df[annotid_col]
+    old_df = old_df.loc[old_ids.notna() & ~old_ids.isin(['', 'NA'])]
+
     merged_rows = list()
 
     # df = df.rename(columns={'oldName1': 'newName1'})
@@ -86,10 +91,8 @@ def create_merged(file_new, file_old, file_merged, mode):
         while len(tmp.index) != 0:  # if the id already exists in the old df, check that the words/ts? do match
 
             if len(tmp.index) > 1:
-                # One source of multiple matches are empty annotid's that comments might have
-                if annot_id != '':
-                    print("ERROR: annotid not unique in old version : ", annot_id)  # raise exception
-                    old_error = True
+                print("ERROR: annotid not unique in old version : ", annot_id)
+                old_error = True
                 to_add[basic_level_col] = FIXME
                 merged_rows.append(to_add)
                 break
