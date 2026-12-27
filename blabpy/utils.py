@@ -198,6 +198,16 @@ def source(filepath, modulename=None):
     sys.modules[modulename] = module
     return module
 
+
+def days_to_months(age):
+    """
+    Convert age in days to the nearest whole month using the R formula round(age / 30.435).
+    Exact half months round to the nearest even integer.
+    :param age: Age in days as a number or pandas Series.
+    """
+    return round(age / 30.435)
+
+
 def convert_ms_to_hms(milliseconds, truncate=True):
     """
     Converts a duration in milliseconds to hours, minutes, and seconds.
