@@ -68,7 +68,7 @@ class TqdmRemoteProgress(RemoteProgress):
         """Get OP name from OP code."""
         # Extract the operation code from op_code
         op_code_masked = op_code & RemoteProgress.OP_MASK
-        return cls.OP_CODE_MAP.get(op_code_masked, "?").title()
+        return cls.OP_CODE_MAP.get(op_code_masked, "?").replace("_", " ").title()
 
     def update(
         self,
@@ -77,28 +77,22 @@ class TqdmRemoteProgress(RemoteProgress):
         max_count: str | float | None = None,
         message: str | None = "",
     ) -> None:
-        cur_count = float(cur_count)
-        max_count = float(max_count)
-
-        # Start new tqdm bar on each BEGIN-flag
-        if op_code & self.BEGIN:
+        # Git sometimes reports object counts before it knows the total.
+        total = int(float(max_count)) if max_count else None
+        if op_code & self.BEGIN or self.progress_bar is None:
             self.curr_op = self.get_curr_op(op_code)
-            self.progress_bar = tqdm(total=100, desc=f"{self.curr_op:12}", unit="%",
-                                     bar_format='{l_bar}{bar:12}{r_bar}')
+            self.progress_bar = tqdm(total=total or None, desc=f"{self.curr_op:15}", unit="obj",
+                                     bar_format='{l_bar}{bar:16}{r_bar}')
 
-        # Calculate the percentage
-        if max_count > 0:
-            percentage = int((cur_count / max_count) * 100)
-        else:
-            percentage = 0
+        # Let tqdm calculate the percentage and rate from the real counts.
+        if total:
+            self.progress_bar.total = total
+        self.progress_bar.n = int(float(cur_count))
+        self.progress_bar.set_postfix_str(message or "")
 
-        # Update the progress bar
-        self.progress_bar.n = percentage
-        self.progress_bar.set_postfix_str(f"{percentage}% {message}")
-
-        # End progress monitoring on each END-flag, otherwise the last bar will be stuck at the last reported percentage
-        if op_code & RemoteProgress.END:
+        if op_code & self.END:
             self.progress_bar.close()
+            self.progress_bar = None
 
 
 def try_push_to_remote(repo, remote, branch_name):
