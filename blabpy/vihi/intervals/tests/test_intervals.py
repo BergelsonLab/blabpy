@@ -133,6 +133,13 @@ def test_make_intervals():
     sub_recordings = _read_sub_recordings()
     actual_intervals = make_intervals(sub_recordings)
     expected_intervals = _read_intervals()
+    # The historical golden data included a final interval beyond the context
+    # boundary of each sub-recording. Exclude only rows outside all recordings.
+    fits = pd.Series(False, index=expected_intervals.index)
+    for row in sub_recordings.itertuples():
+        fits |= ((expected_intervals.context_onset >= row.start_dt)
+                 & (expected_intervals.context_offset <= row.end_dt))
+    expected_intervals = expected_intervals.loc[fits].reset_index(drop=True)
 
     assert_frame_equal(expected_intervals, actual_intervals)
 
@@ -156,6 +163,23 @@ def test_make_intervals_from_its_sub_recordings():
     offsets = actual.set_index('code_onset').code_onset_wav
     assert offsets.loc[pd.Timestamp('2020-01-01 08:02:00')] == 120000
     assert offsets.loc[pd.Timestamp('2020-01-01 08:12:00')] == 600000
+    assert actual.code_onset.tolist() == pd.to_datetime([
+        '2020-01-01 08:02:00', '2020-01-01 08:04:00', '2020-01-01 08:12:00']).tolist()
+    assert actual.code_onset_wav.tolist() == [120000, 240000, 600000]
+
+
+def test_make_intervals_when_recording_is_exactly_long_enough_or_too_short():
+    # A single interval needs 2 minutes before, 2 for coding, and 1 after.
+    start = pd.Timestamp('2020-01-01 08:00:00')
+    for duration, expected_count in [(5, 1), (4, 0)]:
+        recordings = pd.DataFrame({
+            'start_dt': [start], 'end_dt': [start + pd.Timedelta(minutes=duration)],
+            'start_ms': [0], 'end_ms': [duration * 60000],
+        })
+        actual = make_intervals(recordings)
+        assert len(actual) == expected_count
+        if expected_count:
+            assert actual.context_offset.iloc[0] == recordings.end_dt.iloc[0]
 
 
 def _read_intervals_with_fake_metric():

@@ -313,12 +313,12 @@ def _make_intervals_for_sub_recording(first_code_onset, last_code_offset, first_
     """
     Creates a sequence of intervals for one sub-recording.
     :param first_code_onset: datetime, onset of the first code region
-    :param last_code_offset: datetime, offset of the first code region
-    :param first_code_onset_wav: int, onset of the first code region in ms from the statt of the wav file
+    :param last_code_offset: datetime, offset of the last code region
+    :param first_code_onset_wav: int, onset of the first code region in ms from the start of the wav file
     :return:
     """
     return (pd.date_range(start=first_code_onset,
-                          end=last_code_offset,
+                          end=last_code_offset - pd.Timedelta(milliseconds=CODE_REGION),
                           freq=f'{CODE_REGION}ms')
             .to_frame(index=False, name='code_onset')
             .assign(code_offset=lambda df: df.code_onset + pd.Timedelta(f'{CODE_REGION}ms'),
