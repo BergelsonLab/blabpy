@@ -133,8 +133,8 @@ class Its(object):
         This works very similarly to rlena::gather_recordings.
 
         :return: a pd.DataFrame with the following columns:
-        - recording_start, recording_end - datetime columns,
-        - recording_start_wav - integer column of when recording started in ms within the wav file.
+        - start_dt, end_dt - local datetime columns (timezone-naive),
+        - start_ms, end_ms - integer offsets in milliseconds from the start of the wav file.
         """
         # Get raw recordings info
         sub_recordings_xml_path = './ProcessingUnit/Recording'

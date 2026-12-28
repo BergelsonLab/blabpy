@@ -8,6 +8,7 @@ from pydub.generators import WhiteNoise
 
 import blabpy.vihi.intervals.intervals as intervals_module
 from blabpy.eaf import EafPlus
+from blabpy.its import Its
 from blabpy.utils import OutputExistsError, text_file_checksum
 from blabpy.vihi.intervals.intervals import calculate_energy_in_all_intervals, create_files_with_random_regions, \
     batch_create_files_with_random_regions, make_intervals, select_best_intervals, add_metric, \
@@ -114,9 +115,12 @@ def test_batch_create_files_with_random_regions(monkeypatch, tmp_path):
 
 
 def _read_sub_recordings():
-    return pd.read_csv(f'{DATA_PATH}/sub_recordings.csv',
-                       parse_dates=['recording_start', 'recording_end'],
-                       dtype=dict(recordings_start_wav=int))
+    # Preserve the historical fixture and adapt it to the current ITS schema.
+    return (pd.read_csv(f'{DATA_PATH}/sub_recordings.csv',
+                        parse_dates=['recording_start', 'recording_end'],
+                        dtype=dict(recording_start_wav=int))
+            .rename(columns={'recording_start': 'start_dt', 'recording_end': 'end_dt',
+                             'recording_start_wav': 'start_ms'}))
 
 
 def _read_intervals():
@@ -129,8 +133,53 @@ def test_make_intervals():
     sub_recordings = _read_sub_recordings()
     actual_intervals = make_intervals(sub_recordings)
     expected_intervals = _read_intervals()
+    # The historical golden data included a final interval beyond the context
+    # boundary of each sub-recording. Exclude only rows outside all recordings.
+    fits = pd.Series(False, index=expected_intervals.index)
+    for row in sub_recordings.itertuples():
+        fits |= ((expected_intervals.context_onset >= row.start_dt)
+                 & (expected_intervals.context_offset <= row.end_dt))
+    expected_intervals = expected_intervals.loc[fits].reset_index(drop=True)
 
     assert_frame_equal(expected_intervals, actual_intervals)
+
+
+def test_make_intervals_from_its_sub_recordings():
+    # Synthetic XML: no lab recordings or private data are required.
+    its = Its.from_string('''
+        <ITS><ProcessingUnit>
+            <Recording num="1" startClockTime="2020-01-01T13:00:00Z" endClockTime="2020-01-01T13:08:00Z"
+                       startTime="PT0S" endTime="PT480S"/>
+            <Recording num="2" startClockTime="2020-01-01T13:10:00Z" endClockTime="2020-01-01T13:16:00Z"
+                       startTime="PT480S" endTime="PT840S"/>
+        </ProcessingUnit></ITS>
+    ''', forced_timezone='US/Eastern')
+    sub_recordings = its.gather_sub_recordings()
+
+    assert sub_recordings.columns.tolist() == ['start_dt', 'end_dt', 'start_ms', 'end_ms']
+    actual = make_intervals(sub_recordings)
+    # Check the first intervals in each recording, including the WAV offset
+    # across a clock-time gap between recordings.
+    offsets = actual.set_index('code_onset').code_onset_wav
+    assert offsets.loc[pd.Timestamp('2020-01-01 08:02:00')] == 120000
+    assert offsets.loc[pd.Timestamp('2020-01-01 08:12:00')] == 600000
+    assert actual.code_onset.tolist() == pd.to_datetime([
+        '2020-01-01 08:02:00', '2020-01-01 08:04:00', '2020-01-01 08:12:00']).tolist()
+    assert actual.code_onset_wav.tolist() == [120000, 240000, 600000]
+
+
+def test_make_intervals_when_recording_is_exactly_long_enough_or_too_short():
+    # A single interval needs 2 minutes before, 2 for coding, and 1 after.
+    start = pd.Timestamp('2020-01-01 08:00:00')
+    for duration, expected_count in [(5, 1), (4, 0)]:
+        recordings = pd.DataFrame({
+            'start_dt': [start], 'end_dt': [start + pd.Timedelta(minutes=duration)],
+            'start_ms': [0], 'end_ms': [duration * 60000],
+        })
+        actual = make_intervals(recordings)
+        assert len(actual) == expected_count
+        if expected_count:
+            assert actual.context_offset.iloc[0] == recordings.end_dt.iloc[0]
 
 
 def _read_intervals_with_fake_metric():

@@ -313,12 +313,12 @@ def _make_intervals_for_sub_recording(first_code_onset, last_code_offset, first_
     """
     Creates a sequence of intervals for one sub-recording.
     :param first_code_onset: datetime, onset of the first code region
-    :param last_code_offset: datetime, offset of the first code region
-    :param first_code_onset_wav: int, onset of the first code region in ms from the statt of the wav file
+    :param last_code_offset: datetime, offset of the last code region
+    :param first_code_onset_wav: int, onset of the first code region in ms from the start of the wav file
     :return:
     """
     return (pd.date_range(start=first_code_onset,
-                          end=last_code_offset,
+                          end=last_code_offset - pd.Timedelta(milliseconds=CODE_REGION),
                           freq=f'{CODE_REGION}ms')
             .to_frame(index=False, name='code_onset')
             .assign(code_offset=lambda df: df.code_onset + pd.Timedelta(f'{CODE_REGION}ms'),
@@ -341,8 +341,8 @@ def make_intervals(sub_recordings):
     - start at hh:mm:00 where mm is divisible by CODE_REGION converted to minutes,
     - intervals sequence is continuous within each sub-recording and non-overlapping.
 
-    :param sub_recordings: list of starts and ends of all sub-recordings as datetime columns `onset` and `offset` and
-    an integer column `onset_wav` with the onset in ms from the start of the wav file.
+    :param sub_recordings: pandas DataFrame from Its.gather_sub_recordings(), with datetime columns `start_dt` and
+    `end_dt` and an integer column `start_ms` with the onset in ms from the start of the wav file.
 
     :return: pd.DataFrame with the following datetime columns: `code_onset`, `code_offset`, `context_onset`,
     and `context_offset` and an integer column `code_onset_wav` with the onset in ms from the start of the wav file.
