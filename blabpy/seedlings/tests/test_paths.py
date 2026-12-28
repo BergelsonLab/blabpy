@@ -1,5 +1,7 @@
 import pytest
 
+from blabpy.paths import BLAB_SHARE_PATH_ENV
+from blabpy.seedlings import paths as seedlings_paths
 from blabpy.seedlings.paths import get_seedlings_path, _get_home_visit_folder, _get_coding_folder, _get_analysis_folder, \
     _check_modality, _get_annotation_path, get_opf_path, get_cha_path, _get_all_paths, get_all_opf_paths, \
     get_all_cha_paths, get_basic_level_path, \
@@ -78,3 +80,25 @@ def test_get_basic_level_path(modality):
 def test_get_all_basic_level_paths(modality):
     paths = get_all_basic_level_paths(modality=modality)
     assert len(paths) == ANNOTATION_FILE_COUNT
+
+
+@pytest.mark.parametrize(('get_paths', 'args', 'relative_path'), [
+    (get_all_opf_paths, (), 'Coding/Video_Annotation/01_08_sparse_code.opf'),
+    (get_all_cha_paths, (), 'Coding/Audio_Annotation/01_08_sparse_code.cha'),
+    (get_all_basic_level_paths, (AUDIO,), 'Analysis/Audio_Analysis/01_08_audio_sparse_code.csv'),
+    (get_all_basic_level_paths, (VIDEO,), 'Analysis/Video_Analysis/01_08_video_sparse_code.csv'),
+    (seedlings_paths.get_all_lena_5min_csv_paths, (), 'Processing/Audio_Files/01_08_lena5min.csv'),
+    (seedlings_paths.get_all_its_paths, (), 'Processing/Audio_Files/01_08.its'),
+    (seedlings_paths.get_all_lena_cha_paths, (), 'Processing/Audio_Files/01_08.lena.cha'),
+])
+def test_bulk_paths_follow_current_share(get_paths, args, relative_path, tmp_path, monkeypatch):
+    # A single synthetic visit is enough to exercise the real path builders.
+    monkeypatch.setattr(seedlings_paths, 'CHILDREN_INT', (1,))
+    monkeypatch.setattr(seedlings_paths, 'MONTHS_INT', (8,))
+    monkeypatch.setattr(seedlings_paths, 'ANNOTATION_FILE_COUNT', 1)
+    for share in (tmp_path / 'first', tmp_path / 'second'):
+        expected = share / 'Seedlings/Subject_Files/01/01_08/Home_Visit' / relative_path
+        expected.parent.mkdir(parents=True)
+        expected.touch()
+        monkeypatch.setenv(BLAB_SHARE_PATH_ENV, str(share))
+        assert get_paths(*args) == [expected]
