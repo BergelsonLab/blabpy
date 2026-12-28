@@ -1,4 +1,3 @@
-from functools import lru_cache
 from pathlib import Path
 
 from . import AUDIO, VIDEO, CHILDREN_INT, MONTHS_INT, ANNOTATION_FILE_COUNT, MISSING_AUDIO_RECORDINGS, \
@@ -122,13 +121,11 @@ def get_all_audio_paths(get_single_file_function, **kwargs):
     return _get_all_paths(get_single_file_function, MISSING_AUDIO_RECORDINGS, **kwargs)
 
 
-@lru_cache(maxsize=None)  # do this just once
 def get_all_opf_paths():
     return _get_all_paths(get_single_file_function=get_opf_path,
                           missing_child_month_combinations=MISSING_VIDEO_RECORDINGS)
 
 
-@lru_cache(maxsize=None)  # do this just once
 def get_all_cha_paths():
     return _get_all_paths(get_single_file_function=get_cha_path,
                           missing_child_month_combinations=MISSING_AUDIO_RECORDINGS)
@@ -160,7 +157,6 @@ def get_lena_5min_csv_path(child, month):
         return _get_home_visit_folder(child, month) / 'Processing' / 'Audio_Files' / filename
 
 
-@lru_cache(maxsize=None)  # do this just once
 def get_all_lena_5min_csv_paths():
     return _get_all_paths(get_single_file_function=get_lena_5min_csv_path,
                           missing_child_month_combinations=MISSING_AUDIO_RECORDINGS)
@@ -186,7 +182,6 @@ def split_recording_id(recording_id):
     return modality, subject, month
 
 
-@lru_cache(maxsize=None)  # do this just once
 def get_all_basic_level_paths(modality):
     _check_modality(modality)
     if modality == AUDIO:
@@ -203,7 +198,6 @@ def get_its_path(child, month):
     return _get_home_visit_folder(child=child, month=month) / 'Processing' / 'Audio_Files' / f'{child}_{month}.its'
 
 
-@lru_cache(maxsize=None)
 def get_all_its_paths():
     return _get_all_paths(get_single_file_function=get_its_path,
                           missing_child_month_combinations=MISSING_AUDIO_RECORDINGS)
@@ -214,7 +208,6 @@ def get_lena_cha_path(child, month):
     return _get_home_visit_folder(child=child, month=month) / 'Processing' / 'Audio_Files' / f'{child}_{month}.lena.cha'
 
 
-@lru_cache(maxsize=None)  # do this just once
 def get_all_lena_cha_paths():
     return _get_all_paths(get_single_file_function=get_lena_cha_path,
                           missing_child_month_combinations=MISSING_AUDIO_RECORDINGS)
