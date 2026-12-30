@@ -6,6 +6,10 @@ long_description = (this_dir / "README.md").read_text(encoding="utf-8")
 
 setup(
     name="blabpy",
+    description="Python tools for Bergelson Lab workflows",
+    author="BergelsonLab",
+    url="https://github.com/BergelsonLab/blabpy",
+    license="MIT",
     version="0.42.1",
     packages=find_packages(),
     python_requires='>=3.7',
